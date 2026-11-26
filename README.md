@@ -1,4 +1,515 @@
 # 202230209 김태율
+# 11월 25일 (13주차)
+
+## Fetching Data
+
+## use Hook을 사용한 실습
+
+### Fetch의 이해
+
+* 실습한 코드에서 `fetch(url).then((res) => res.json())`이라는 부분에 대하여
+* `fetch(url)`
+* `fetch()` 함수는 브라우저의 Fetch API로 HTTP 요청을 보낼 때 사용
+* 기본적으로 GET 방식으로 요청 수행
+* 첫 번째 인자로 요청(request)할 URL, 두 번째 인자로 요청 옵션을 전달
+* 옵션은 method, headers, body 등이 있음
+* `Promise<Response>` 객체를 반환
+* 응답이 도착하면 `then()`을 통해 결과를 처리
+* 성공적으로 응답이 도착하면 `resolve()` 함수가 호출
+* Promise는 네트워크 요청이 완료되면 resolve(성공)됨
+
+
+* HTTP 상태코드가 4xx/5xx 이어도 Promise는 reject(오류)되지 않음
+* 네트워크 에러(통신 오류)가 아니라면 무조건 resolve가 됨
+* 따라서 404, 500 등의 오류를 처리하려면 예외처리가 별도로 필요
+```ts
+function getPosts() {
+  return fetch("https://jsonplaceholder.typicode.com/posts").then((res) =>
+    res.json(),
+  );
+}
+
+```
+
+
+
+* **예제 코드**
+```ts
+const promise = new Promise((resolve, reject) => {
+  // 비동기 작업 수행
+  if (성공) {
+    resolve("성공 결과");
+  } else {
+    reject("에러 메시지");
+  }
+});
+
+```
+
+
+1. **Promise의 기본 구조**
+* `new Promise()`를 호출하면 Promise 객체가 생성
+* 생성자의 인자로 callback 함수가 들어가는데, 이 callback은 두 개의 매개변수를 받음
+* `resolve`
+* `reject`
+
+
+
+
+2. **resolve의 기능**
+* `resolve(value)`는 Promise의 상태를 "fulfilled(이행됨)"으로 바꾸고, 그 값(`value`)을 `.then()`으로 전달
+
+
+3. **자주 혼동하는 부분**
+* `resolve`는 Promise 안에서 자동으로 전달되는 함수
+* 직접 정의하는 것이 아닌 `new Promise` 내부 callback의 첫 번째 매개변수로 주어짐
+
+
+4. **이미 존재하는 Promise를 resolve하는 경우**
+* 경우에 따라서 새 Promise를 만들지 않고, 이미 존재하는 값을 "즉시 이행된 Promise"로 감싸고 싶을 때가 있음
+* 이런 경우 `Promise.resolve()`를 사용
+```ts
+Promise.resolve("이미 완료된 값").then(console.log);
+// 출력: 이미 완료된 값
+
+```
+
+
+* 이것은 `new Promise((resolve) => resolve('이미 완료된 값'))` 과 같음
+
+
+
+
+* `.then((res) => ...)`
+* `fetch()`가 반환한 Promise 객체가 `then()` 메서드를 가지고 있음
+* Promise 객체가 resolve되면, `then()`의 callback 함수가 실행
+* 여기서 `res`는 서버에서 반환된 Response 객체
+* Response 객체는 status, header, body 등 HTTP 응답 전체를 포함
+* `res.ok`는 상태 코드가 200~299인지 boolean으로 알려줌
+* `res.status`는 숫자로 알려줌(예: 200, 404)
+* fetch와 마찬가지로 예외처리는 별도
+
+
+* `res.json()`
+* `res.json()`은 Response 객체의 본문(body)을 JSON으로 파싱하는 비동기 함수
+* 내부적으로 문자열 형태의 Response body를 읽고, `JSON.parse()`를 수행하여 자바스크립트 객체로 변환
+* 이 함수도 Promise를 반환하기 때문에 다시 `then()` 체이닝을 통해 파싱된 데이터를 사용할 수 있음
+* 파싱이 완료되면 resolve되고, 파싱에 실패(유효하지 않은 JSON)하면 reject됨
+* Response body는 한 번만 읽을 수 있음. `res.json()` 또는 `res.text()` 등 하나만 사용이 가능
+* 내부적으로는 `response stream -> text -> JSON.parse(text)`처럼 동작
+* JSON 파싱 에러의 예외 처리가 필요
+
+
+* **정리하면**
+
+| 구성요소 | 소속 | 설명 | 예시 |
+| --- | --- | --- | --- |
+| `fetch()` | 전역함수(WebAPI) | HTTP 요청을 보내고 `Promise<Response>`를 반환 | `fetch(url)` |
+| `.then()` | Promise 메서드 | Promise가 완료되면 callback 실행 | `fetch(url).then(...)` |
+| `.json()` | Response 메서드 | Body를 JSON으로 반환하는 또다른 Promise 반환 | `res.json()` |
+
+---
+
+### Suspense Component
+
+* 비동기 작업 중에 UI의 일부를 일시적으로 대체 UI(fallback)로 보여주어 사용자 경험을 향상시키는 React 기능(예: 데이터 로딩, 컴포넌트 동적 임포트)
+
+**[Suspense의 핵심 기능]**
+
+* 비동기 작업이 완료될 때까지 해당 컴포넌트 트리 렌더링을 일시 중지
+* 작업이 완료되면 실제 UI로 자동 전환
+* 비동기 로딩 중 보여줄 fallback UI(로딩 인디케이터 등)를 지정할 수 있음
+* import하여 사용: `import { Suspense } from 'react'`
+* Suspense 내부에 여러 개의 컴포넌트가 있을 경우, 내부 컴포넌트 중 하나라도 로딩 중이면 fallback UI가 표시되고, 모든 작업이 완료되면 한번에 실제 UI가 노출
+* 이 기능을 활용하면 여러 비동기 컴포넌트를 독립적으로 대기하거나, 병렬 로딩 상태를 효과적으로 관리할 수 있음
+
+---
+
+### `Promise<...>`
+
+* Next.js 15.1부터 주요 내부 API들이 비동기(Promise 기반) 구조로 변경됨
+* 내부 API(예: `params`, `searchParams`, `headers`, `cookies`)가 즉시 사용 가능한 값이 아니라 비동기적으로 처리되며 Promise를 반환하게 됨
+* 즉 `Promise<...>`는 비동기 연산의 결과를 나타내는 객체 타입으로, 연산이 즉시 완료되지 않고 미래의 어느 시점에서 결과가 결정될 때 이를 표현한다는 의미
+* `Promise<{ id: string }>`는 미래에 `{ id: string }` 객체를 반환하겠다는 약속
+* 즉, 서버 컴포넌트로부터 `Promise<{ id: string }>` 객체를 받았다면, 클라이언트 컴포넌트에서는 `use` Hook을 사용해서 개별 데이터에 접근
+
+**Next.js 15.1 이전과 이후의 변화**
+
+| 항목 | 15.0 이하 | 15.1 이상 |
+| --- | --- | --- |
+| **구조** | `{ id: string }` | `Promise<{ id: string }>` |
+| **사용 방식** | `params.id`로 바로 접근 | `const { id } = await params` 사용 필수 |
+| **특징** | 동기 객체 | 비동기 객체(`await` 필수) |
+
+**[이런 변화가 도입된 이유]**
+
+* Next.js의 렌더링 모델이 RSC(React Server Component) 및 스트리밍 렌더링과 완전하게 통합되면서, 모든 데이터 소스가 서버렌더링 단계에서 지연(load: lazy) 방식으로 비동기 처리되도록 바뀜
+* 이를 통해 더 빠른 요청 병렬 처리 및 효율적인 데이터 페칭이 가능해짐
+
+---
+
+### 서버 컴포넌트에서 `getPosts()` 함수를 사용하려면
+
+* fetch 부분만 별도의 함수로 선언
+* 앞에서 `getPosts()` 함수를 구현해 봤지만 실무에서 사용한다면 좀 더 복잡해짐
+* 통신 방식의 설정, cache 설정, 요청 중단, API Key 사용여부, 예외 처리 등
+
+
+* 이런 경우라면 별도의 컴포넌트나 라이브러리로 만들어 놓는 것이 재사용에 유리
+* `src/app/blog4/page.tsx`
+```tsx
+import Posts from "@/components/posts";
+import { Suspense } from "react";
+import getPosts from "@/lib/getPosts";
+
+export default function Page() {
+  // Don't await the data fetching function
+  const posts = getPosts("https://jsonplaceholder.typicode.com/posts");
+
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <Posts posts={posts} />
+    </Suspense>
+  );
+}
+
+```
+
+
+* `src/components/posts.tsx`
+```tsx
+"use client";
+
+import { use } from "react";
+
+export default function Posts({
+  posts,
+}: {
+  posts: Promise<{ id: string; title: string }[]>;
+}) {
+  const allPosts = use(posts);
+
+  return (
+    <ul>
+      {allPosts.map((post) => (
+        <li key={post.id}>{post.title}</li>
+      ))}
+    </ul>
+  );
+}
+
+```
+
+
+* `src/lib/getPosts.tsx`
+```tsx
+export default function getPosts(url: string) {
+  const res = fetch(url);
+  const json = res.then((r) => r.json());
+
+  return json;
+}
+
+```
+
+
+
+**[데이터의 전체적인 흐름]**
+
+1. blog에 접속하면 `getPosts` 라이브러리를 호출하여 fetch 정보를 전달
+2. `getPosts`는 받은 정보를 이용하여 fetch 데이터를 가져온 후 json 형태로 blog에 return
+3. blog는 `getPosts`로부터 받은 데이터를 `Posts` 컴포넌트에 props로 전달
+4. 이때 blog는 `Posts`로부터 데이터를 받을 때까지 `Suspense`로 fallback UI를 실행
+5. `Posts` 컴포넌트는 받은 props를 `use` Hook을 사용하여 데이터를 저장
+6. 저장된 데이터는 `map` 함수를 사용하여 list를 만들고, 그 결과를 blog로 return
+7. list를 받으면 blog는 fallback UI 실행을 중지하고 즉시 list를 렌더링
+
+---
+
+## 8. 데이터 가져오기
+
+### 1-4. 커뮤니티 라이브러리(서드파티 라이브러리 및 도구)
+
+* 클라이언트 컴포넌트의 fetch data는 SWR 또는 React Query와 같은 커뮤니티 라이브러리를 사용할 수 있음
+* **SWR(Stale-While-Revalidate):** Vercel에서 만든 라이브러리로 먼저 캐시된(stale/오래된) 데이터를 빠르게 보여준 후, 백그라운드에서 최신 데이터(revalidate)를 다시 가져옴. 그리고 최신 데이터가 도착하면 자동으로 화면을 업데이트
+* 이런 라이브러리는 캐싱, 스트리밍 및 기타 기능에 대한 자체적인 의미(semantic)를 가지고 있음
+
+#### 제네릭(`T`)을 사용하여 반환 값의 타입을 명시적으로 지정
+
+* `src/app/blog5/page.tsx`
+```tsx
+"use client";
+
+import { Suspense } from "react";
+import useSWR from "swr";
+
+const fetcher = <T,>(url: string): Promise<T> =>
+  fetch(url).then((r) => r.json());
+
+type Photo = {
+  id: string;
+  title: string;
+};
+
+export default function Blog5Page() {
+  const { data, error, isLoading } = useSWR<Photo[]>(
+    "https://jsonplaceholder.typicode.com/photos",
+    fetcher,
+  );
+
+  if (isLoading) return <div>Loading...</div>;
+  if (error) return <div>Error: {error.message}</div>;
+
+  return (
+    <>
+      <h1>Blog5 Page - Photo Titles</h1>
+      <ul>
+        <Suspense>
+          {data?.map((post: { id: string; title: string }) => (
+            <li key={post.id}>{post.title}</li>
+          ))}
+        </Suspense>
+      </ul>
+    </>
+  );
+}
+
+```
+
+
+* 이 경우 반환 타입을 타입스크립트가 추론. `fetch(url).then((r) => r.json())`의 결과는 일반적으로 `Promise<any>` 또는 `Promise<unknown>`로 추론
+* 문제는 `any`나 `unknown`으로 추론될 경우, 이 함수를 사용하는 쪽에서는 데이터의 실제 구조(`r.name`, `r.id` 등)를 알 수 없기 때문에, 사용할 때마다 타입을 명시하거나 별도의 타입 가드를 사용해야 함
+* 결과적으로 타입 안전성이 낮아져 런타임 오류의 가능성이 높아짐
+* 이를 해결하기 위해서 TypeScript에서는 Generic을 제공
+* TypeScript의 제네릭은 타입을 매개변수처럼 사용하여 컴포넌트를 정의할 때 특정 타입에 종속되지 않도록 만드는 방법
+* 타입을 동적으로 지정하여 동일한 로직을 다양한 타입에 대해 재사용할 수 있음
+* 즉, 타입 안정성을 유지하면서도 유연한 코드를 작성할 수 있게 해줌
+* 제네릭 `<T,>`를 사용하여 타입 변수 `T`를 도입
+* 콤마(`,`)는 JSX 문법과의 충돌을 피하기 위해 사용
+* 반환 타입은 `Promise<T>`로 명시적으로 지정
+* 이렇게 하면 함수를 호출할 때 원하는 타입을 지정하여 타입 안전하게 사용 가능
+* `useSWR<Photo[]>`는 `useSWR`의 제네릭 타입으로 데이터 구조를 알려주는 부분
+* 즉 `fetcher`가 `Promise<Photo[]>`를 반환한다고 명시하는 것
+* `data?.map(...)`에서 `data`는 처음에 `undefined`일 수 있으므로 옵셔널 체이닝(Optional Chaining / `?.`)을 사용하면 안전
+* TypeScript에서 옵셔널 체이닝은 객체의 속성이나 메서드에 접근할 때, 해당 속성이나 메서드가 `null` 또는 `undefined`일 가능성이 있을 경우 안전하게 접근할 수 있도록 도와주는 문법
+
+---
+
+## 2. 중복된 요청 제거 및 데이터 캐시
+
+* 중복된 fetch 요청을 제거하는 한 가지 방법은 요청 메모이제이션(request memoization)을 사용하는 것
+* 즉, 같은 데이터를 여러 번 요청하지 않게 하려면, '요청 메모이제이션'을 사용할 수 있다는 의미
+* 이 메커니즘을 사용하면, 하나의 렌더링 과정(single render pass) 안에서 같은 URL과 옵션을 가진 `GET` 또는 `HEAD` 방식의 fetch 호출들은 하나의 요청으로 결합됨
+* 즉, 렌더링 중에 같은 주소와 설정으로 여러 번 `fetch()`를 호출하더라도, Next.js는 그것들을 하나의 네트워크 요청으로 통합해서 처리한다는 의미
+* 이 작업은 자동으로 수행되며, fetch에 `Abort` 신호를 전달하여 작업을 취소(opt out)할 수 있음
+* 요청 메모이제이션은 요청의 수명에 따라 범위가 지정됨
+* Next.js의 데이터 캐시를 사용하여 fetch 중복을 제거할 수도 있음. 예를 들어, fetch 옵션에서 `cache: 'force-cache'`를 설정
+* 데이터 캐시를 사용하면 현재 렌더 패스와 수신 요청에서 데이터를 공유할 수 있음
+* fetch를 사용하지 않고 대신 ORM이나 데이터베이스를 직접 사용하는 경우 React `cache` 함수로 데이터 액세스를 래핑할 수 있음
+
+# 11월 18일 (12주차)
+
+## Server and Client Component
+
+## 외부(서드파티 component 실습
+
+* 위 예시 처럼 작성하면 오류 발생 -> 먼저 모듈을 설치하면 해결 가능
+* 하지만 모듈을 설치한 후에도 다시 Carousel 컴포넌트를 사용할 때 오류 발생
+* 이 오류는 Carousel 컴포넌트의 타입 정의(`CarouselProps`)에 필수 prop인 `items`가 정의 되어있어서, `<Carousel/>`을 props 없이 렌더링해서 발생하는 타입 에러
+* items에서 사용할 이미지는 `'[https://picsum.photos/](https://picsum.photos/)'`의 더미를 사용
+* **acme-carousel의 주요 옵션 및 기능**
+* 자동 전환(autoplay)
+* 반응형(responsive)
+* 지원터치/스와이프 제어(touch/swipe)
+* 가상화(virtualization) 및 지연 로딩(lazy loading)
+* 접근성(accessibility) 기능
+* 고급 애니메이션 및 3D 효과 등
+
+
+* `src/components/Gallery.tsx`
+```tsx
+"use client";
+
+import "./styles.css";
+import { Carousel } from "acme-carousel";
+
+export default function Gallery() {
+  const items = [
+    {
+      id: "1",
+      src: "https://picsum.photos/id/1015/800/600",
+      alt: "Landscape 1",
+    },
+    {
+      id: "2",
+      src: "https://picsum.photos/id/1016/800/600",
+      alt: "Landscape 2",
+    },
+    {
+      id: "3",
+      src: "https://picsum.photos/id/1018/800/600",
+      alt: "Landscape 3",
+    },
+  ];
+
+  return (
+    <Carousel
+      items={items}
+      autoplay={{ enabled: true, interval: 2000, pauseOnHover: true }}
+      infinite
+    />
+  );
+}
+
+```
+
+
+
+**[라이브러리 작성자를 위한 조언]**
+
+* component 라이브러리를 빌드하는 경우, client 전용 기능에 의존하는 진입점에 `'use client'` 지시문을 추가
+* 이렇게 하면 사용자가 래퍼를 만들 필요 없이 component를 server component로 가져올 수 있음
+* 일부 번들러는 `'use client'` 지시어를 제거할 수 있음
+* React Wrap Balancer 및 Vercel Analytics 저장소에서 `'use client'` 지시어를 포함하도록 esbuild를 구성하는 방법의 예를 확인할 수 있음
+
+
+
+---
+
+## 3-7. 환경 변수 노출 예방
+
+* JavaScript 모듈은 server 및 client 컴포넌트 모듈 간에 공유될 수 있음
+* 이 말의 의미는 실수로 server 전용 코드를 client로 가져올 수도 있다는 뜻
+* 예를 들어 다음 함수를 보면
+
+```typescript
+export async function getData() {
+  const res = await fetch("https://external-service.com/data", {
+    headers: {
+      authorization: process.env.API_KEY,
+    },
+  });
+
+  return res.json();
+}
+
+```
+
+* client에 노출되어서는 안되는 `API_KEY` 내용이 포함되어있음
+* Next.js에서는 `NEXT_PUBLIC_` 접두사가 붙은 환경 변수만 client 번들에 포함
+* 접두사가 붙지 않은 변수의 경우 Next.js에서 빈 문자열로 대체
+* 결과적으로 client에서 `getData()`를 가져와서 실행할 수는 있지만 예상대로 작동되지는 않음
+* client component에서 실수로 사용되는 것을 방지하려면 `server-only` package(서버 전용 패키지)를 사용할 수 있음
+* 그 다음 패키지를 서버 전용 코드가 포함된 파일로 import:
+
+```typescript
+import "server-only";
+
+export async function getData() {
+  const res = await fetch("https://external-service.com/data", {
+    headers: {
+      authorization: process.env.API_KEY,
+    },
+  });
+
+  return res.json();
+}
+
+```
+
+* 이제 모듈을 client component로 가져오려고 하면 빌드 타임 오류 발생
+* 해당 `client-only`(클라이언트 전용) 패키지는 클라이언트 전용 로직이 포함된 모듈을 표시하는 데 사용할 수 있음 (예: `window` 객체에 액세스하는 코드)
+* Next.js에서 `server-only` 또는 `client-only`를 설치하는 것은 선택 사항
+* 그러나 lint 규칙에 불필요한 종속성을 표시하는 경우, 문제를 방지하기 위해 해당 종속성을 설치할 수 있음
+
+```bash
+pnpm add server-only
+
+```
+
+* Next.js는 `server-only` 및 `client-only` 모듈 import를 내부적으로 처리하여, 모듈이 잘못된 환경에서 사용될 경우 더 명확한 오류 메시지를 제공
+* NPM에서 제공하는 관련 패키지의 내용은 Next.js에서 사용되지 않음
+
+---
+
+# Fetching Data
+
+## 1. Fetching Data (데이터 가져오기)
+
+### 1-1. 서버 컴포넌트
+
+* 서버 컴포넌트에서 데이터를 fetch하는 방법은 두 가지가 있음
+1. fetch API
+2. ORM 또는 데이터베이스
+
+
+* **[ 1. fetch API 사용 ]**
+* 데이터를 가져오려면 fetch API를 사용하여 컴포넌트를 비동기식 함수로 변환하고 다음 fetch의 호출을 기다림. 예를 들어:
+
+
+```tsx
+export default async function Page() {
+  const data = await fetch("https://api.vercel.app/blog");
+  const posts = await data.json();
+  return (
+    <ul>
+      {posts.map((post) => (
+        <li key={post.id}>{post.title}</li>
+      ))}
+    </ul>
+  );
+}
+
+```
+
+
+* **[알아두면 좋은 정보]**
+* fetch 응답은 기본적으로 캐싱되지 않음
+* 그러나 Next.js는 라우팅 페이지를 미리 렌더링하고, 성능 향상을 위해 출력은 캐싱됨
+* 동적 렌더링을 사용하려면 `{cache: 'no-store'}` 옵션을 사용
+* 개발 중에는 가시성과 디버깅을 개선하기 위해 fetch 호출을 기록할 수 있음
+
+
+* **[ 2. ORM 또는 데이터베이스 사용 ]**
+* 서버 컴포넌트는 서버에서 렌더링 되기 때문에 ORM이나 데이터베이스 클라이언트를 사용해서 안전하게 데이터베이스 쿼리를 실행할 수 있음
+* 컴포넌트를 비동기 함수로 변환하고 호출을 기다리면 됨
+
+
+```tsx
+import { db, posts } from "@/lib/db";
+
+export default async function Page() {
+  const allPosts = await db.select().from(posts);
+  return (
+    <ul>
+      {allPosts.map((post) => (
+        <li key={post.id}>{post.title}</li>
+      ))}
+    </ul>
+  );
+}
+
+```
+
+
+* ORM(Object-Relational Mapping)은 객체 지향 프로그래밍 언어와 관계형 데이터베이스 간의 데이터를 자동으로 변환해주는 기술
+
+
+
+### 1-2. 클라이언트 컴포넌트
+
+* 클라이언트 컴포넌트에서 데이터를 fetch하는 방법은 두 가지가 있음
+1. React의 `use` Hook
+2. SWR 또는 React 쿼리와 같은 통신 라이브러리
+
+
+* **[ 1. `use` Hook 을 사용한 스트리밍 데이터 ]**
+* React의 `use` Hook을 사용하여 서버에서 클라이언트로 데이터를 스트리밍
+* 서버 컴포넌트에서 데이터를 먼저 fetch하고, 그 결과(promise)를 클라이언트 컴포넌트에 prop으로 전달
+* 서버 컴포넌트는 `async`가 가능하기 때문에 `await fetch()`도 사용 가능
+* 하지만 클라이언트 컴포넌트에서는 `async`가 불가능하기 때문에 직접 fetch가 불가능 (렌더링 중 fetch 금지)
+* 이런 이유 때문에 서버에서 fetch한 결과를 prop으로 넘기고, 클라이언트에서는 `use(promise)`를 써서 데이터를 가져옴
+
 # 11월 11일 (11주차)
 
 ## Server and Client Component
